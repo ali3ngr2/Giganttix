@@ -1,15 +1,16 @@
 # Giganttix
-Visualise your task notes as a draggable Gantt chart in Obsidian
 
-Giganttix scans your vault for notes with date frontmatter and renders them as an interactive timeline. Each note is one bar. Drag a bar to reschedule the task & the new dates are written back to the note's frontmatter. Click a bar to open the note in a new tab, right-click it to change its status.
+A Gantt chart for your Obsidian notes.
 
-Originally built to be viewed with a kanban board (external plugin or upcoming official kanban base core plugin).
+Any note with a start and end date in its properties becomes a bar on a timeline. Drag a bar to change its dates and the note is updated. Click a bar to open the note.
 
-![Giganttix and Kanban](assets/Giganttix-kanban.png) 
+Giganttix reads the properties you already use, so it fits next to a Bases kanban board, and most task plugins.
 
-## How it works
+![Giganttix next to a kanban board](assets/Giganttix-kanban.png)
 
-Add dates to any note's frontmatter and it appears on the chart:
+## Getting started
+
+Add two dates to a note's properties:
 
 ```yaml
 ---
@@ -22,69 +23,59 @@ progress: 40
 ---
 ```
 
-| Field | Required | Notes |
+Then open Giganttix from the ribbon or the command palette.
+
+| Property | Required | What it does |
 | --- | --- | --- |
-| `startDate` | yes* | `YYYY-MM-DD` |
-| `endDate` | yes* | same formats |
-| `status` | no | powers the status filter and the right-click menu |
-| `project` | no | powers the project filter (set the property name in settings) |
-| `client` | no | shown after the task name |
-| `progress` | no | 0–100, rendered as a darker segment inside the bar |
+| `startDate` | yes* | Start of the bar (`YYYY-MM-DD`) |
+| `endDate` | yes* | End of the bar |
+| `status` | no | Status filter, right-click menu, bar colors |
+| `project` | no | Project filter (choose the property in settings) |
+| `client` | no | Shown after the task name |
+| `progress` | no | 0–100, shown as a darker part of the bar |
 
 
-## Features
+## What you can do
 
-- **Drag to reschedule** : move or resize a bar; frontmatter updates atomically
-- **Drag the progress handle** : hover a bar and drag the small handle to set % complete, written to `progress`
-- **Click a bar** to open its note in a new tab (focuses the existing tab if it's already open)
-- **Right-click a bar** to change its status without leaving the chart, or open the note
-- **Day, Week & Month views**
-- **Today button** to jump back to the current date
-- **Status filter** built from your actual status values, with an "All" option to see everything at once
-- **Project/client filter** : set a project property in settings and a second dropdown appears to filter by project
-- **Custom statuses** : define your own status list in settings, with suggestions pulled from your notes as you type
-- **Custom date properties** : use any frontmatter properties for start and end dates
-- **Tooltips** : hover any bar for full name, client, dates, status, and progress
-- **Weekend shading** in Day view
-- **Scope your tasks** : limit the chart to a folder and/or require a frontmatter property (e.g. only notes with a `projects` property)
-- **Status colors** : keep the theme accent color, or assign a color per status in settings
+- **Reschedule** by dragging or resizing a bar
+- **Set progress** by dragging the small handle on a bar
+- **Open the note** with a click
+- **Change the status** with a right-click
+- **Filter** by status and by project
+- **Switch views**: Day, Week, Month, plus a Today button
+- **Hover** a bar to see its full name, client, dates, status and progress
+- **Color bars by status**, or keep your theme's accent color
+- **Limit the chart** to a folder, or to notes that have a given property
 
 ![Giganttix](assets/Giganttix.png)
-
-## Usage
-
-Open the chart from the ribbon icon or the command palette.
 
 ## Settings
 
 | Setting | What it does |
 | --- | --- |
-| Default view | Day, Week or Month on open |
-| Default status filter | Status selected on open (case-insensitive); empty = first available |
-| Remember last used view and filter | On: reopening restores your last state. Off: always open with the defaults |
-| Folder | Only show notes from this folder (subfolders included); empty = whole vault |
-| Required property | Only show notes that have this frontmatter property, e.g. `projects` |
-| Start date property | Frontmatter property read for the start date; empty = `startDate` |
-| End date property | Frontmatter property read for the end date; empty = `endDate` |
-| Project property | Frontmatter property to group tasks by project; empty = no project filter |
+| Default view | Day, Week or Month when the chart opens |
+| Default status filter | Status selected when the chart opens; empty = first one |
+| Remember last used view and filter | Reopen where you left off, or always start from the defaults |
+| Folder | Only show notes in this folder (and its subfolders) |
+| Required property | Only show notes with this property, e.g. `projects` or `type: project` |
+| Start / End date property | Which properties hold the dates (default `startDate` / `endDate`) |
+| Project property | Which property to filter projects by; empty = no project filter |
 | Statuses | Statuses always offered in the right-click menu, in your order |
-| Color bars by status | Off: theme accent color. On: per-status color pickers |
+| Color bars by status | Off: theme accent color. On: pick a color per status |
 
 ![Settings](assets/settings.png)
 
 ## Installation
 
-**Community plugins:** Settings → Community plugins → Browse → search "Giganttix".
+Settings → Community plugins → Browse → search for "Giganttix".
 
-
-## Notes and limitations
+## Limitations
 
 - Desktop only for now.
 
+## Credits
 
-## Acknowledgements
-
-Built with TypeScript and esbuild on top of [Frappe Gantt](https://github.com/frappe/gantt) (MIT). Developed with [Claude Cowork](https://claude.com) (Anthropic).
+Built with TypeScript and esbuild on [Frappe Gantt](https://github.com/frappe/gantt) (MIT). Developed with Claude (Anthropic).
 
 ## License
 

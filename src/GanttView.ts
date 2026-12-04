@@ -176,6 +176,9 @@ export class GanttView extends ItemView {
   async refreshFromSettings(): Promise<void> {
     this.applyStatusColors();
     await this.reload(true);
+    // reload() exits early when task data is unchanged, but the custom
+    // status order still affects the dropdown — always rebuild it
+    this.rebuildFilterOptions();
   }
 
   /**
