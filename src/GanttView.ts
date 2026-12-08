@@ -23,6 +23,7 @@ export class GanttView extends ItemView {
   private frappeIds: Map<string, string> = new Map();
   /** Container height the chart was last drawn for (see onResize) */
   private drawnHeight = 0;
+  private drawnWidth = 0;
   private resizeTimer = 0;
 
   private container!: HTMLElement;
@@ -89,10 +90,12 @@ export class GanttView extends ItemView {
 
   async onClose(): Promise<void> { this.gantt = null; }
 
-  /** Redraw when the pane's height changes a lot, so the grid keeps filling it. */
+  /** Redraw when the pane gets wider or its height changes a lot, so the grid keeps filling it. */
   onResize(): void {
     const h = this.container?.clientHeight ?? 0;
-    if (!this.gantt || Math.abs(h - this.drawnHeight) < 40) return;
+    const w = this.container?.clientWidth ?? 0;
+    if (!this.gantt) return;
+    if (Math.abs(h - this.drawnHeight) < 40 && w <= this.drawnWidth) return;
     window.clearTimeout(this.resizeTimer);
     this.resizeTimer = window.setTimeout(() => this.redraw(true), 200);
   }
@@ -349,6 +352,7 @@ export class GanttView extends ItemView {
     // Grid fills the pane even with few bars (minus room for the scrollbar);
     // 0 = not laid out yet → Frappe's "auto", onResize redraws later
     this.drawnHeight = this.container.clientHeight;
+    this.drawnWidth = this.container.clientWidth;
     const fillHeight = svgWrapper.clientHeight - 16;
 
     this.frappeIds.clear();
@@ -363,7 +367,7 @@ export class GanttView extends ItemView {
 
     this.gantt = new Gantt(svgWrapper, frappeTasks, {
       // Range always reaches today (Frappe 1.x only pads around the tasks)
-      view_modes:  [this.viewModeWithToday(tasks)],
+      view_modes:  [this.viewModeWithToday(tasks, svgWrapper.clientWidth)],
       view_mode:   this.viewMode,
       date_format: "YYYY-MM-DD",
       popup:       false,
@@ -521,7 +525,7 @@ export class GanttView extends ItemView {
    * Frappe's view mode with its padding widened so the chart always
    * contains today, even when every (filtered) task is in the past/future.
    */
-  private viewModeWithToday(tasks: TaskNote[]): FrappeViewMode {
+  private viewModeWithToday(tasks: TaskNote[], paneWidth: number): FrappeViewMode {
     const base = Gantt.VIEW_MODE[this.viewMode.toUpperCase()];
     const pad = { Day: 7, Week: 30, Month: 60 }[this.viewMode];
     const DAY = 86_400_000;
@@ -529,8 +533,14 @@ export class GanttView extends ItemView {
     const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
     const first = Math.min(...tasks.map((t) => dateFromYmd(t.start).getTime()));
     const last  = Math.max(...tasks.map((t) => dateFromYmd(t.end).getTime()));
-    const before = pad + Math.max(0, Math.ceil((first - today) / DAY));
-    const after  = pad + Math.max(0, Math.ceil((today - last) / DAY));
+    let before = pad + Math.max(0, Math.ceil((first - today) / DAY));
+    let after  = pad + Math.max(0, Math.ceil((today - last) / DAY));
+    // Also wide enough to fill the pane (Month view is short otherwise)
+    const colWidth = (base.column_width as number | undefined) ?? 45;
+    const daysPerCol = { Day: 1, Week: 7, Month: 30 }[this.viewMode];
+    const spanDays = (Math.max(last, today) - Math.min(first, today)) / DAY + before + after;
+    const missing = Math.ceil(paneWidth / (colWidth / daysPerCol) - spanDays);
+    if (missing > 0) { before += Math.ceil(missing / 2); after += Math.ceil(missing / 2); }
     // Copy — Frappe mutates the padding of the view mode object it gets
     return { ...base, padding: [`${before}d`, `${after}d`] };
   }
