@@ -34,6 +34,10 @@ declare module "frappe-gantt" {
     /** "today" | "start" | "end" | a YYYY-MM-DD date */
     scroll_to?: string;
     auto_move_label?: boolean;
+    /** px, or "auto" = fit the rows */
+    container_height?: number | "auto";
+    /** { color: dates | "weekend" } — {} = no highlighted days */
+    holidays?: Record<string, unknown>;
     on_date_change?: (
       task: FrappeGanttTask,
       start: Date,

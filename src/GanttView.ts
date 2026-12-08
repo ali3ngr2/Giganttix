@@ -21,6 +21,9 @@ export class GanttView extends ItemView {
   /** Frappe-safe bar id → note path. Frappe 1.x rewrites ids (spaces → "_")
    *  and uses them unescaped in CSS selectors, so file paths can't be ids. */
   private frappeIds: Map<string, string> = new Map();
+  /** Container height the chart was last drawn for (see onResize) */
+  private drawnHeight = 0;
+  private resizeTimer = 0;
 
   private container!: HTMLElement;
   private filterSelect!: HTMLSelectElement;
@@ -85,6 +88,14 @@ export class GanttView extends ItemView {
   }
 
   async onClose(): Promise<void> { this.gantt = null; }
+
+  /** Redraw when the pane's height changes a lot, so the grid keeps filling it. */
+  onResize(): void {
+    const h = this.container?.clientHeight ?? 0;
+    if (!this.gantt || Math.abs(h - this.drawnHeight) < 40) return;
+    window.clearTimeout(this.resizeTimer);
+    this.resizeTimer = window.setTimeout(() => this.redraw(true), 200);
+  }
 
   // ── Shell ──────────────────────────────────────────────────────────────────
 
@@ -335,6 +346,10 @@ export class GanttView extends ItemView {
 
     this.container.empty();
     const svgWrapper = this.container.createDiv({ cls: "task-gantt-svg-wrapper" });
+    // Grid fills the pane even with few bars (minus room for the scrollbar);
+    // 0 = not laid out yet → Frappe's "auto", onResize redraws later
+    this.drawnHeight = this.container.clientHeight;
+    const fillHeight = svgWrapper.clientHeight - 16;
 
     this.frappeIds.clear();
     const frappeTasks: FrappeTask[] = tasks.map((t, i) => ({
@@ -363,6 +378,10 @@ export class GanttView extends ItemView {
       scroll_to:         "start",
       // Slide labels along long bars while scrolling so names stay visible
       auto_move_label:   true,
+      container_height:  fillHeight > 0 ? fillHeight : "auto",
+      // Weekend shading only where a day is wide enough to read it;
+      // in Month view it turns into thin stripes
+      ...(this.viewMode === "Month" ? { holidays: {} } : {}),
 
       on_date_change: async (task: FrappeTask, start: Date, end: Date) => {
         this.lastDragEnd = Date.now();
