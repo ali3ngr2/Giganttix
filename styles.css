@@ -92,76 +92,53 @@
   display: block;
 }
 
-/* ── Frappe theme overrides ──────────────────────────────────── */
-.gantt .grid-header {
-  fill: var(--background-secondary) !important;
+/* ── Frappe Gantt 1.x theme → Obsidian ─────────────────────────
+   Frappe's own stylesheet (below) is driven by --g-* variables.
+   Its global :root / dark-theme defaults were removed; these map
+   every variable onto the active Obsidian theme instead. */
+.task-gantt-root {
+  --g-arrow-color: var(--text-muted);
+  --g-bar-color: var(--interactive-accent);
+  --g-bar-border: var(--interactive-accent);
+  --g-tick-color-thick: var(--background-modifier-border);
+  --g-tick-color: var(--background-modifier-border);
+  --g-actions-background: var(--interactive-normal);
+  --g-border-color: var(--background-modifier-border);
+  --g-text-muted: var(--text-muted);
+  --g-text-light: var(--text-on-accent);
+  --g-text-dark: var(--text-normal);
+  --g-progress-color: var(--interactive-accent);
+  --g-handle-color: var(--text-on-accent);
+  --g-weekend-label-color: var(--background-modifier-hover);
+  --g-expected-progress: var(--interactive-accent-hover);
+  --g-header-background: var(--background-secondary);
+  --g-row-color: var(--background-primary);
+  --g-row-border-color: var(--background-modifier-border);
+  --g-today-highlight: var(--color-red, #e05c5c);
+  --g-popup-actions: var(--interactive-normal);
+  --g-weekend-highlight-color: var(--background-modifier-hover);
 }
 
-.gantt .grid-row {
-  fill: var(--background-primary) !important;
+/* Labels: theme font; white on the bar, normal text when outside it */
+.task-gantt-root .gantt .bar-label {
+  fill: var(--text-on-accent);
+  font-family: var(--font-interface);
+  font-size: 12px;
+}
+.task-gantt-root .gantt .bar-label.big {
+  fill: var(--text-normal);
 }
 
-.gantt .grid-row:nth-child(even) {
-  fill: var(--background-secondary) !important;
-}
-
-.gantt .row-line,
-.gantt .tick {
-  stroke: var(--background-modifier-border) !important;
-}
-
-.gantt .lower-text,
-.gantt .upper-text {
-  fill: var(--text-muted) !important;
-  font-family: var(--font-interface) !important;
-  font-size: 11px !important;
-}
-
-/* Frappe default label placement: centered inside the bar,
-   outside-right (.big) when the bar is too short */
-.gantt .bar-label {
-  fill: var(--text-on-accent) !important;
-  font-family: var(--font-interface) !important;
-  font-size: 12px !important;
-  dominant-baseline: central !important;
-  /* Frappe sets x to bar midpoint and relies on its own CSS (dropped at
-     build time by ignore-styles) for middle anchoring — restore it here,
-     else labels render start-anchored from the bar's center */
-  text-anchor: middle !important;
-}
-
-/* Outside labels (short bars) — start-anchored, theme text color */
-.gantt .bar-label.big {
-  fill: var(--text-normal) !important;
-  text-anchor: start !important;
-}
-
-.gantt .bar {
-  fill: var(--interactive-accent) !important;
-}
-
-.gantt .bar-progress {
-  /* same accent as the bar, 15% darker */
-  fill: var(--interactive-accent) !important;
+/* Progress: same colour as the bar, 15% darker */
+.task-gantt-root .gantt .bar-progress {
   filter: brightness(0.85);
 }
 
-.gantt .bar-wrapper:hover .bar {
-  filter: brightness(1.1);
-}
-
-.gantt .handle {
-  fill: white !important;
-  opacity: 0.6;
-}
-
-.gantt .handle:hover { opacity: 1; }
-
-/* Frappe 0.6.1 ignores popup:false and may render an unstyled popup on
-   click (its own stylesheet is dropped at build time) — suppress it */
-.task-gantt-container .popup-wrapper {
-  display: none !important;
-}
+/* ── Frappe Gantt 1.2.2 stylesheet (MIT) ─────────────────────────
+   Copied from node_modules/frappe-gantt/dist/frappe-gantt.css,
+   minus its :root / dark-theme variable blocks. Re-copy when
+   upgrading Frappe. */
+.gantt-container{line-height:14.5px;position:relative;overflow:auto;font-size:12px;height:var(--gv-grid-height);width:100%;border-radius:8px;isolation:isolate}.gantt-container .popup-wrapper{position:absolute;top:0;left:0;background:var(--g-header-background);box-shadow:0 10px 24px -3px #0003;padding:10px;border-radius:5px;width:max-content;z-index:1000}.gantt-container .popup-wrapper .title{margin-bottom:2px;color:var(--g-text-dark);font-size:.85rem;font-weight:650;line-height:15px}.gantt-container .popup-wrapper .subtitle{color:var(--g-text-dark);font-size:.8rem;margin-bottom:5px}.gantt-container .popup-wrapper .details{color:var(--g-text-muted);font-size:.7rem}.gantt-container .popup-wrapper .actions{margin-top:10px;margin-left:3px}.gantt-container .popup-wrapper .action-btn{border:none;padding:5px 8px;background-color:var(--g-popup-actions);border-right:1px solid var(--g-border-color)}.gantt-container .popup-wrapper .action-btn:hover{filter:brightness(97%)}.gantt-container .popup-wrapper .action-btn:first-child{border-top-left-radius:4px;border-bottom-left-radius:4px}.gantt-container .popup-wrapper .action-btn:last-child{border-right:none;border-top-right-radius:4px;border-bottom-right-radius:4px}.gantt-container .grid-header{height:calc(var(--gv-lower-header-height) + var(--gv-upper-header-height) + 10px);background-color:var(--g-header-background);position:sticky;top:0;left:0;border-bottom:1px solid var(--g-row-border-color);z-index:1000}.gantt-container .lower-text,.gantt-container .upper-text{text-anchor:middle}.gantt-container .upper-header{height:var(--gv-upper-header-height)}.gantt-container .lower-header{height:var(--gv-lower-header-height)}.gantt-container .lower-text{font-size:12px;position:absolute;width:calc(var(--gv-column-width) * .8);height:calc(var(--gv-lower-header-height) * .8);margin:0 calc(var(--gv-column-width) * .1);align-content:center;text-align:center;color:var(--g-text-muted)}.gantt-container .upper-text{position:absolute;width:fit-content;font-weight:500;font-size:14px;color:var(--g-text-dark);height:calc(var(--gv-lower-header-height) * .66)}.gantt-container .current-upper{position:sticky;left:0!important;padding-left:17px;background:var(--g-header-background)}.gantt-container .side-header{position:sticky;top:0;right:0;float:right;z-index:1000;line-height:20px;font-weight:400;width:max-content;margin-left:auto;padding-right:10px;padding-top:10px;background:var(--g-header-background);display:flex}.gantt-container .side-header *{transition-property:background-color;transition-timing-function:cubic-bezier(.4,0,.2,1);transition-duration:.15s;background-color:var(--g-actions-background);border-radius:.5rem;border:none;padding:5px 8px;color:var(--g-text-dark);font-size:14px;letter-spacing:.02em;font-weight:420;box-sizing:content-box;margin-right:5px}.gantt-container .side-header *:last-child{margin-right:0}.gantt-container .side-header *:hover{filter:brightness(97.5%)}.gantt-container .side-header select{width:60px;padding-top:2px;padding-bottom:2px}.gantt-container .side-header select:focus{outline:none}.gantt-container .date-range-highlight{background-color:var(--g-progress-color);border-radius:12px;height:calc(var(--gv-lower-header-height) - 6px);top:calc(var(--gv-upper-header-height) + 5px);position:absolute}.gantt-container .current-highlight{position:absolute;background:var(--g-today-highlight);width:1px;z-index:999}.gantt-container .current-ball-highlight{position:absolute;background:var(--g-today-highlight);z-index:1001;border-radius:50%}.gantt-container .current-date-highlight{background:var(--g-today-highlight);color:var(--g-text-light);border-radius:5px}.gantt-container .holiday-label{position:absolute;top:0;left:0;opacity:0;z-index:1000;background:var(--g-weekend-label-color);border-radius:5px;padding:2px 5px}.gantt-container .holiday-label.show{opacity:100}.gantt-container .extras{position:sticky;left:0}.gantt-container .extras .adjust{position:absolute;left:8px;top:calc(var(--gv-grid-height) - 60px);background-color:var(--g-actions-background);color:var(--g-text-light);border:none;padding:8px;border-radius:3px}.gantt-container .hide{display:none}.gantt{user-select:none;-webkit-user-select:none;position:absolute}.gantt .grid-background{fill:none}.gantt .grid-row{fill:var(--g-row-color)}.gantt .row-line{stroke:var(--g-border-color)}.gantt .tick{stroke:var(--g-tick-color);stroke-width:.4}.gantt .tick.thick{stroke:var(--g-tick-color-thick);stroke-width:.7}.gantt .arrow{fill:none;stroke:var(--g-arrow-color);stroke-width:1.5}.gantt .bar-wrapper .bar{fill:var(--g-bar-color);stroke:var(--g-bar-border);stroke-width:0;transition:stroke-width .3s ease}.gantt .bar-progress{fill:var(--g-progress-color);border-radius:4px}.gantt .bar-expected-progress{fill:var(--g-expected-progress)}.gantt .bar-invalid{fill:transparent;stroke:var(--g-bar-border);stroke-width:1;stroke-dasharray:5}:is(.gantt .bar-invalid)~.bar-label{fill:var(--g-text-light)}.gantt .bar-label{fill:var(--g-text-dark);dominant-baseline:central;font-family:Helvetica;font-size:13px;font-weight:400}.gantt .bar-label.big{fill:var(--g-text-dark);text-anchor:start}.gantt .handle{fill:var(--g-handle-color);opacity:0;transition:opacity .3s ease}.gantt .handle.active,.gantt .handle.visible{cursor:ew-resize;opacity:1}.gantt .handle.progress{fill:var(--g-text-muted)}.gantt .bar-wrapper{cursor:pointer}.gantt .bar-wrapper .bar{outline:1px solid var(--g-row-border-color);border-radius:3px}.gantt .bar-wrapper:hover .bar{transition:transform .3s ease}.gantt .bar-wrapper:hover .date-range-highlight{display:block}.gantt .grid-column{fill:transparent;pointer-events:all}.gantt .grid-column:hover{fill:var(--g-weekend-highlight-color);transition:fill .1s ease}
 
 /* ── Per-status bar colours ──────────────────────────────────────
    The view sets --task-gantt-status-color and the marker class on
@@ -170,21 +147,6 @@
 .task-gantt-root .gantt .bar-wrapper.task-gantt-status-colored .bar,
 .task-gantt-root .gantt .bar-wrapper.task-gantt-status-colored .bar-progress {
   fill: var(--task-gantt-status-color) !important;
-}
-
-/* ── Weekend shading (Day view) ──────────────────────────────── */
-.gantt .task-gantt-weekend {
-  fill: var(--background-modifier-hover);
-  opacity: 0.5;
-  pointer-events: none;
-}
-
-/* ── Today line ──────────────────────────────────────────────── */
-.task-gantt-today-line {
-  stroke: var(--color-red, #e05c5c) !important;
-  stroke-width: 2 !important;
-  opacity: 0.85;
-  pointer-events: none;
 }
 
 /* ── Empty state ─────────────────────────────────────────────── */

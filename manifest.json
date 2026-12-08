@@ -1,7 +1,7 @@
 {
   "id": "giganttix",
   "name": "Giganttix",
-  "version": "1.0.5",
+  "version": "1.1.0",
   "minAppVersion": "1.13.0",
   "description": "Visualise task notes as a draggable Gantt chart. Reads startDate/endDate from frontmatter and writes changes back on drag.",
   "author": "GRoY",

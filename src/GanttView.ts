@@ -1,5 +1,5 @@
 import { ItemView, WorkspaceLeaf, TFile, Menu } from "obsidian";
-import Gantt from "frappe-gantt";
+import Gantt, { FrappeViewMode } from "frappe-gantt";
 import { loadTaskNotes, collectStatuses, collectProjects, collectVaultStatuses, formatDate } from "./taskParser";
 import { updateTaskDates, updateTaskProgress, updateTaskStatus } from "./frontmatterWriter";
 import { TaskNote, FrappeTask } from "./types";
@@ -18,6 +18,9 @@ export class GanttView extends ItemView {
   private pendingWrites: Set<string> = new Set();
   private lastDragEnd = 0;
   private scrollInitialized = false;
+  /** Frappe-safe bar id → note path. Frappe 1.x rewrites ids (spaces → "_")
+   *  and uses them unescaped in CSS selectors, so file paths can't be ids. */
+  private frappeIds: Map<string, string> = new Map();
 
   private container!: HTMLElement;
   private filterSelect!: HTMLSelectElement;
@@ -43,10 +46,7 @@ export class GanttView extends ItemView {
     // on every redraw, the container is not)
     this.registerDomEvent(this.container, "contextmenu", (evt) => {
       const target = evt.target instanceof Element ? evt.target : null;
-      const wrapper = target?.closest(".bar-wrapper");
-      const task = this.tasks.find(
-        (t) => t.id === wrapper?.getAttribute("data-id")
-      );
+      const task = this.taskForEl(target?.closest(".bar-wrapper") ?? null);
       if (!task) return;
       evt.preventDefault();
       this.showBarMenu(evt, task);
@@ -57,12 +57,12 @@ export class GanttView extends ItemView {
     this.registerDomEvent(this.container, "click", (evt) => {
       const target = evt.target instanceof Element ? evt.target : null;
       if (!target || target.closest(".handle")) return; // resize/progress handles
-      const id = target.closest(".bar-wrapper")?.getAttribute("data-id");
-      if (!id) return;
+      const task = this.taskForEl(target.closest(".bar-wrapper"));
+      if (!task) return;
       // Ignore the click that ends a drag (frappe fires the date/progress
       // callback on mouseup, just before this click event)
       if (Date.now() - this.lastDragEnd < 400) return;
-      this.openTaskNote(id);
+      this.openTaskNote(task.id);
     });
     await this.reload();
     this.registerEvent(
@@ -138,7 +138,7 @@ export class GanttView extends ItemView {
       cls: "task-gantt-today-btn",
       attr: { title: "Scroll to today" },
     }).addEventListener("click", () => {
-      this.jumpToToday(this.computeTodayX(this.getFiltered()));
+      this.jumpToToday(this.todayX());
     });
 
     // Refresh button (pushed to the far right via CSS)
@@ -158,9 +158,8 @@ export class GanttView extends ItemView {
    */
   private applyStatusColors(): void {
     const s = this.plugin.settings;
-    const byId = new Map(this.tasks.map((t) => [t.id, t]));
     this.contentEl.querySelectorAll<SVGGElement>(".bar-wrapper").forEach((w) => {
-      const t = byId.get(w.getAttribute("data-id") ?? "");
+      const t = this.taskForEl(w);
       const hex = t ? s.statusColors[t.status.toLowerCase()] ?? "" : "";
       if (s.colorByStatus && /^#[0-9a-fA-F]{6}$/.test(hex)) {
         w.classList.add("task-gantt-status-colored");
@@ -337,8 +336,9 @@ export class GanttView extends ItemView {
     this.container.empty();
     const svgWrapper = this.container.createDiv({ cls: "task-gantt-svg-wrapper" });
 
-    const frappeTasks: FrappeTask[] = tasks.map((t) => ({
-      id:           t.id,
+    this.frappeIds.clear();
+    const frappeTasks: FrappeTask[] = tasks.map((t, i) => ({
+      id:           this.frappeId(i, t.id),
       name:         t.client ? `${t.name}  · ${t.client}` : t.name,
       start:        t.start,
       end:          t.end,
@@ -347,11 +347,22 @@ export class GanttView extends ItemView {
     }));
 
     this.gantt = new Gantt(svgWrapper, frappeTasks, {
+      // Range always reaches today (Frappe 1.x only pads around the tasks)
+      view_modes:  [this.viewModeWithToday(tasks)],
       view_mode:   this.viewMode,
       date_format: "YYYY-MM-DD",
       popup:       false,
       bar_height:  28,
       padding:     24,
+      // Frappe 1.x built-ins we take over or switch off: our toolbar has the
+      // view/Today buttons, jumpToToday centers today itself, and infinite
+      // padding re-renders bars while scrolling (losing tooltips/colors).
+      today_button:      false,
+      view_mode_select:  false,
+      infinite_padding:  false,
+      scroll_to:         "start",
+      // Slide labels along long bars while scrolling so names stay visible
+      auto_move_label:   true,
 
       on_date_change: async (task: FrappeTask, start: Date, end: Date) => {
         this.lastDragEnd = Date.now();
@@ -359,30 +370,33 @@ export class GanttView extends ItemView {
         const newEnd   = formatDate(end);
         // Keep in-memory state correct and mark the write as ours so the
         // metadataCache "changed" event doesn't trigger a full redraw.
-        const t = this.tasks.find((x) => x.id === task.id);
+        const path = this.frappeIds.get(task.id);
+        if (!path) return;
+        const t = this.tasks.find((x) => x.id === path);
         if (t) { t.start = newStart; t.end = newEnd; }
         this.addTooltips();
-        this.markPendingWrite(task.id);
+        this.markPendingWrite(path);
         const props = datePropertyNames(this.plugin.settings);
-        await updateTaskDates(this.app, task.id, newStart, newEnd, props.start, props.end);
+        await updateTaskDates(this.app, path, newStart, newEnd, props.start, props.end);
       },
 
       on_progress_change: async (task: FrappeTask, progress: number) => {
         this.lastDragEnd = Date.now();
-        const t = this.tasks.find((x) => x.id === task.id);
+        const path = this.frappeIds.get(task.id);
+        if (!path) return;
+        const t = this.tasks.find((x) => x.id === path);
         if (t) t.progress = progress;
         this.addTooltips();
-        this.markPendingWrite(task.id);
-        await updateTaskProgress(this.app, task.id, progress);
+        this.markPendingWrite(path);
+        await updateTaskProgress(this.app, path, progress);
       },
     });
 
     this.addTooltips();
     this.applyStatusColors();
-    this.shadeWeekends(tasks);
 
-    const todayX = this.computeTodayX(tasks);
-    this.injectTodayLine(todayX);
+    // Frappe 1.x draws the today line and weekend shading itself
+    const todayX = this.todayX();
     window.setTimeout(() => {
       if (saved) {
         const gc = this.contentEl.querySelector(".gantt-container");
@@ -453,9 +467,8 @@ export class GanttView extends ItemView {
    * fighting Frappe's popup machinery. Re-run after drags to stay fresh.
    */
   private addTooltips(): void {
-    const byId = new Map(this.tasks.map((t) => [t.id, t]));
     this.contentEl.querySelectorAll<SVGGElement>(".bar-wrapper").forEach((w) => {
-      const t = byId.get(w.getAttribute("data-id") ?? "");
+      const t = this.taskForEl(w);
       if (!t) return;
       let title = w.querySelector<SVGTitleElement>(":scope > title");
       if (!title) {
@@ -471,98 +484,44 @@ export class GanttView extends ItemView {
     });
   }
 
-  // ── Weekend shading (Day view) ─────────────────────────────────────────────
+  // ── Bar ids ────────────────────────────────────────────────────────────────
 
-  /** Tints Sat/Sun columns. Rects go into Frappe's g.grid layer → under bars. */
-  private shadeWeekends(tasks: TaskNote[]): void {
-    if (this.viewMode !== "Day" || tasks.length === 0) return;
-    const svg  = this.contentEl.querySelector("svg.gantt");
-    const grid = svg?.querySelector("g.grid");
-    if (!svg || !grid) return;
+  private frappeId(index: number, path: string): string {
+    const id = `t${index}`;
+    this.frappeIds.set(id, path);
+    return id;
+  }
 
-    const COL_W    = 38; // Frappe Day column width
-    const HEADER_H = 60; // Frappe: header_height (50) + 10
-    const width    = parseFloat(svg.getAttribute("width") ?? "0");
-    const height   = parseFloat(svg.getAttribute("height") ?? "0");
+  /** The task behind a .bar-wrapper element (via Frappe's data-id). */
+  private taskForEl(el: Element | null): TaskNote | undefined {
+    const path = this.frappeIds.get(el?.getAttribute("data-id") ?? "");
+    return path ? this.tasks.find((t) => t.id === path) : undefined;
+  }
 
-    // Same ganttStart as computeTodayX Day view: earliest start − 1 month
-    const earliestMs = Math.min(...tasks.map((t) => dateFromYmd(t.start).getTime()));
-    const e   = new Date(earliestMs);
-    const cur = new Date(e.getFullYear(), e.getMonth() - 1, e.getDate());
-
-    const days = Math.ceil(width / COL_W);
-    for (let i = 0; i < days; i++) {
-      const dow = cur.getDay();
-      if (dow === 0 || dow === 6) {
-        const rect = createSvg("rect");
-        rect.setAttribute("class", "task-gantt-weekend");
-        rect.setAttribute("x", String(i * COL_W));
-        rect.setAttribute("y", String(HEADER_H));
-        rect.setAttribute("width", String(COL_W));
-        rect.setAttribute("height", String(Math.max(0, height - HEADER_H)));
-        grid.appendChild(rect);
-      }
-      cur.setDate(cur.getDate() + 1);
-    }
+  /**
+   * Frappe's view mode with its padding widened so the chart always
+   * contains today, even when every (filtered) task is in the past/future.
+   */
+  private viewModeWithToday(tasks: TaskNote[]): FrappeViewMode {
+    const base = Gantt.VIEW_MODE[this.viewMode.toUpperCase()];
+    const pad = { Day: 7, Week: 30, Month: 60 }[this.viewMode];
+    const DAY = 86_400_000;
+    const now = new Date();
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    const first = Math.min(...tasks.map((t) => dateFromYmd(t.start).getTime()));
+    const last  = Math.max(...tasks.map((t) => dateFromYmd(t.end).getTime()));
+    const before = pad + Math.max(0, Math.ceil((first - today) / DAY));
+    const after  = pad + Math.max(0, Math.ceil((today - last) / DAY));
+    // Copy — Frappe mutates the padding of the view mode object it gets
+    return { ...base, padding: [`${before}d`, `${after}d`] };
   }
 
   // ── Today X ────────────────────────────────────────────────────────────────
 
-  private computeTodayX(tasks: TaskNote[]): number {
-    if (tasks.length === 0) return 0;
-
-    // Component-based parse — new Date("YYYY-MM-DD") is UTC midnight and
-    // would shift ganttStart (and the today line) one day west of UTC
-    const earliestMs = Math.min(...tasks.map((t) => dateFromYmd(t.start).getTime()));
-    const e = new Date(earliestMs);
-    let ganttStart = new Date(e.getFullYear(), e.getMonth(), e.getDate(), 0, 0, 0, 0);
-
-    if (this.viewMode === "Month") {
-      ganttStart = new Date(ganttStart.getFullYear(), 0, 1, 0, 0, 0, 0);
-    } else {
-      ganttStart = new Date(
-        ganttStart.getFullYear(),
-        ganttStart.getMonth() - 1,
-        ganttStart.getDate(),
-        0, 0, 0, 0
-      );
-    }
-
-    const now   = new Date();
-    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0);
-
-    if (this.viewMode === "Month") {
-      const COL_W = 120;
-      const cur   = new Date(ganttStart.getFullYear(), ganttStart.getMonth(), 1, 0, 0, 0, 0);
-      const tms   = new Date(today.getFullYear(), today.getMonth(), 1, 0, 0, 0, 0);
-      let x = 0;
-      while (cur.getTime() < tms.getTime()) {
-        x += (daysInMonth(cur.getFullYear(), cur.getMonth()) * COL_W) / 30;
-        cur.setMonth(cur.getMonth() + 1);
-      }
-      const dim = daysInMonth(today.getFullYear(), today.getMonth());
-      x += ((today.getDate() - 1) / dim) * ((dim * COL_W) / 30);
-      return x;
-    } else {
-      const step     = this.viewMode === "Week" ? 24 * 7 : 24;
-      const colWidth = this.viewMode === "Week" ? 140 : 38;
-      const hours    = Math.floor((today.getTime() - ganttStart.getTime()) / 3_600_000);
-      return (hours / step) * colWidth;
-    }
-  }
-
-  private injectTodayLine(x: number): void {
-    const svg = this.contentEl.querySelector("svg.gantt");
-    if (!svg) return;
-    svg.querySelector(".task-gantt-today-line")?.remove();
-    const h = parseFloat(svg.getAttribute("height") ?? "500");
-    const line = createSvg("line");
-    line.setAttribute("class", "task-gantt-today-line");
-    line.setAttribute("x1", String(x));
-    line.setAttribute("x2", String(x));
-    line.setAttribute("y1", "0");
-    line.setAttribute("y2", String(h));
-    svg.appendChild(line);
+  /** X of Frappe's own today line (0 if today is outside the chart). */
+  private todayX(): number {
+    const line = this.contentEl.querySelector<HTMLElement>(".current-highlight");
+    return line ? parseFloat(line.style.left) || 0 : 0;
   }
 
   private jumpToToday(
@@ -627,10 +586,6 @@ export class GanttView extends ItemView {
 
 function slugify(s: string): string {
   return s.toLowerCase().replace(/[^a-z0-9]/g, "-");
-}
-
-function daysInMonth(year: number, month: number): number {
-  return new Date(year, month + 1, 0).getDate();
 }
 
 /** Timezone-safe YYYY-MM-DD → local Date (never new Date(string)) */
