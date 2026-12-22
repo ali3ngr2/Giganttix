@@ -1,19 +1,19 @@
 {
-  "name": "task-gantt",
-  "version": "1.1.2",
+  "name": "giganttix",
+  "version": "1.2.0",
   "private": true,
+  "license": "MIT",
   "scripts": {
     "dev": "node esbuild.config.mjs",
-    "build": "tsc --noEmit --skipLibCheck && node esbuild.config.mjs production"
+    "build": "tsc && node esbuild.config.mjs production",
+    "test": "esbuild tests/tasks.test.ts --bundle --platform=node --alias:obsidian=./tests/obsidian-stub.ts --outfile=node_modules/.cache/tests.js --log-level=warning && node node_modules/.cache/tests.js"
   },
   "dependencies": {
-    "frappe-gantt": "^1.2.2"
+    "frappe-gantt": "1.4.2"
   },
   "devDependencies": {
-    "@types/node": "^20.0.0",
-    "esbuild": "^0.20.0",
-    "obsidian": "^1.13.1",
-    "tslib": "2.6.0",
-    "typescript": "5.4.2"
+    "esbuild": "^0.28.2",
+    "obsidian": "^1.16.0",
+    "typescript": "~5.9.3"
   }
 }

@@ -34,6 +34,7 @@ Then open Giganttix from the ribbon or the command palette.
 | `client` | no | Shown after the task name |
 | `progress` | no | 0–100, shown as a darker part of the bar |
 
+\* One of the two is enough: the bar is then one day long.
 
 ## What you can do
 
@@ -55,15 +56,13 @@ Then open Giganttix from the ribbon or the command palette.
 | --- | --- |
 | Default view | Day, Week or Month when the chart opens |
 | Default status filter | Status selected when the chart opens; empty = first one |
-| Remember last used view and filter | Reopen where you left off, or always start from the defaults |
+| Remember last used view and filters | Reopen where you left off, or always start from the defaults |
 | Folder | Only show notes in this folder (and its subfolders) |
 | Required property | Only show notes with this property, e.g. `projects` or `type: project` |
 | Start / End date property | Which properties hold the dates (default `startDate` / `endDate`) |
 | Project property | Which property to filter projects by; empty = no project filter |
 | Statuses | Statuses always offered in the right-click menu, in your order |
 | Color bars by status | Off: theme accent color. On: pick a color per status |
-
-![Settings](assets/settings.png)
 
 ## Installation
 
@@ -72,6 +71,17 @@ Settings → Community plugins → Browse → search for "Giganttix".
 ## Limitations
 
 - Desktop only for now.
+- Tasks dated more than 10 years from today are not shown.
+
+## Development
+
+```bash
+npm install
+npm test
+npm run build
+```
+
+Pushing a tag that matches the version in `manifest.json` builds and publishes the release.
 
 ## Credits
 

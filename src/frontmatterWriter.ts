@@ -1,80 +1,50 @@
-import { App, TFile } from "obsidian";
+import { TFile, type App } from "obsidian";
+import { replaceDate } from "./dates";
+import { dateProperties, type GiganttixSettings } from "./settings";
+import { findKey } from "./taskParser";
+import type { TaskEdit } from "./types";
 
-/**
- * Looks up the note and runs an atomic frontmatter mutation on it via
- * Obsidian's official fileManager.processFrontMatter (YAML-aware) —
- * shared plumbing for all writers below.
+/*
+ * Other plugins and Obsidian's property editor also use these properties, so
+ * nothing is ever renamed or deleted: values go to the existing key whatever
+ * its case, times stay on dates, and lists stay lists.
  */
-async function processTaskFrontmatter(
-  app: App,
-  filePath: string,
-  fn: (fm: Record<string, unknown>) => void
-): Promise<void> {
-  const file = app.vault.getAbstractFileByPath(filePath);
-  if (!(file instanceof TFile)) {
-    console.warn(`[TaskGantt] File not found: ${filePath}`);
-    return;
-  }
-  await app.fileManager.processFrontMatter(file, fn);
-}
 
-/**
- * Writes new start/end dates to a note's frontmatter after a drag.
- * Casing-preserving: writes to the existing keys whatever their casing
- * (other plugins may own them); the configured names are only used when
- * the property doesn't exist yet. Never deletes or renames anything.
- */
-export async function updateTaskDates(
+/** Saves a drag. Throws if the note can't be written. */
+export async function saveEdit(
   app: App,
-  filePath: string,
-  newStart: string,
-  newEnd: string,
-  startProp = "startDate",
-  endProp = "endDate"
+  settings: GiganttixSettings,
+  path: string,
+  edit: TaskEdit
 ): Promise<void> {
-  const startLower = startProp.toLowerCase();
-  const endLower   = endProp.toLowerCase();
-
-  await processTaskFrontmatter(app, filePath, (fm) => {
-    const keys = Object.keys(fm);
-    const startKey = keys.find((k) => k.toLowerCase() === startLower) ?? startProp;
-    const endKey   = keys.find((k) => k.toLowerCase() === endLower)   ?? endProp;
-    fm[startKey] = newStart;
-    fm[endKey] = newEnd;
+  const dates = dateProperties(settings);
+  await updateProperties(app, path, (set) => {
+    const { start, end, progress } = edit;
+    if (start) set(dates.start, (old) => replaceDate(old, start));
+    if (end) set(dates.end, (old) => replaceDate(old, end));
+    if (progress !== undefined) set("progress", () => Math.round(progress));
   });
 }
 
-/**
- * Writes a new status value (from the bar context menu).
- *
- * Deliberately shape- and casing-preserving: other plugins (e.g. TaskNotes)
- * and the Obsidian property editor may own this property. Writes to the
- * existing key whatever its casing, keeps list values as lists, and never
- * deletes or renames anything.
- */
-export async function updateTaskStatus(
-  app: App,
-  filePath: string,
-  status: string
-): Promise<void> {
-  await processTaskFrontmatter(app, filePath, (fm) => {
-    const key =
-      Object.keys(fm).find((k) => k.toLowerCase() === "status") ?? "status";
-    fm[key] = Array.isArray(fm[key]) ? [status] : status;
+export async function saveStatus(app: App, path: string, status: string): Promise<void> {
+  await updateProperties(app, path, (set) => {
+    set("status", (old) => (Array.isArray(old) ? [status] : status));
   });
 }
 
-/** Writes progress (0–100, rounded) after a progress-handle drag. */
-export async function updateTaskProgress(
+type Setter = (name: string, value: (old: unknown) => unknown) => void;
+
+async function updateProperties(
   app: App,
-  filePath: string,
-  progress: number
+  path: string,
+  update: (set: Setter) => void
 ): Promise<void> {
-  const clamped = Math.max(0, Math.min(100, Math.round(progress)));
-  await processTaskFrontmatter(app, filePath, (fm) => {
-    // Casing-preserving, same policy as updateTaskDates/updateTaskStatus
-    const key =
-      Object.keys(fm).find((k) => k.toLowerCase() === "progress") ?? "progress";
-    fm[key] = clamped;
+  const file = app.vault.getAbstractFileByPath(path);
+  if (!(file instanceof TFile)) throw new Error(`Note not found: ${path}`);
+  await app.fileManager.processFrontMatter(file, (fm: Record<string, unknown>) => {
+    update((name, value) => {
+      const key = findKey(fm, name) ?? name;
+      fm[key] = value(fm[key]);
+    });
   });
 }
